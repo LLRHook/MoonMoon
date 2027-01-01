@@ -5,7 +5,7 @@ import platform
 import statistics
 import timeit
 
-from game import Game, HZ, Phase, Replay, ROUND_TICKS, ROUTE, SECOND
+from game import Game, HZ, Phase, Replay, ROUND_TICKS, SECOND
 from view import Scene, triangle
 
 
@@ -80,7 +80,7 @@ def fly_course(game, frames_per_turn=1):
         if game.phase != Phase.PLAYING:
             break
         x, y = game.position
-        tx, ty = ROUTE[game.collected]
+        tx, ty = game.route[game.collected]
         for key, distance in (("a", x - tx), ("d", tx - x), ("w", y - ty), ("s", ty - y)):
             if distance > 10:
                 game.press(key)

@@ -13,6 +13,13 @@ ROUTE = (
     (153, 118), (406, 240), (126, 377), (249, 166),
     (393, 381), (87, 251), (338, 111), (250, 344),
 )
+COURSES = {
+    "twin": ("Twin Orbits", ROUTE),
+    "sling": ("Slingshot", (
+        (231, 77), (250, 256), (65, 235), (253, 437),
+        (442, 276), (382, 119), (160, 354), (395, 418),
+    )),
+}
 SHIP_RADIUS, STAR_RADIUS, MOON_RADIUS = 8, 11, 18
 SPEED = 205
 HZ = 120
@@ -47,7 +54,15 @@ def moon_positions(tick):
 def touches(start, end, other_start, other_end, radius):
     """Closest approach of two discs moving along this tick's segments."""
     x, y = start[0] - other_start[0], start[1] - other_start[1]
-    dx, dy = end[0] - other_end[0] - x, end[1] - other_end[1] - y
+    # If both relative endpoints lie beyond one side of the contact box,
+    # the entire segment misses. Only close passes require projection.
+    x1 = end[0] - other_end[0]
+    if x > radius and x1 > radius or x < -radius and x1 < -radius:
+        return False
+    y1 = end[1] - other_end[1]
+    if y > radius and y1 > radius or y < -radius and y1 < -radius:
+        return False
+    dx, dy = x1 - x, y1 - y
     length_sq = dx * dx + dy * dy
     t = max(0, min(1, -(x * dx + y * dy) / length_sq)) if length_sq else 0
     return (x + t * dx) ** 2 + (y + t * dy) ** 2 <= radius ** 2
@@ -68,6 +83,7 @@ class Replay:
 
     def __init__(self):
         self._data = bytearray(self.capacity)
+        self.controls = bytearray()
         self.record(0, SPAWN, (0, -1))
 
     def record(self, tick, position, heading):
@@ -82,18 +98,21 @@ class Replay:
 
 
 class Game:
-    def __init__(self):
+    def __init__(self, course="twin"):
+        self.course = course
+        self.name, self.route = COURSES[course]
         self.held = set()
         self.best = 0
         self.best_run = None
+        self.rival = None
         self.ghost_enabled = False
         self._reset_round()
         self.phase = Phase.READY
 
     @property
     def ghost_pose(self):
-        if self.ghost_enabled and self.best_run and self.phase in (Phase.PLAYING, Phase.PAUSED):
-            return self.best_run.at(self.ticks)
+        if self.ghost_enabled and (self.rival or self.best_run) and self.phase in (Phase.PLAYING, Phase.PAUSED):
+            return (self.rival or self.best_run).at(self.ticks)
         return None
 
     @property
@@ -144,14 +163,20 @@ class Game:
         steps, self.remainder = divmod(self.remainder + elapsed_ns * HZ, SECOND)
         dx, dy = direction(self.held)
         for _ in range(steps):
-            self._step(dx, dy)
-            self._attempt.record(self.ticks, self.position, self.heading)
+            self._record_step(dx, dy)
             if self.phase != Phase.PLAYING:
-                if self.phase == Phase.WON and self.score > self.best:
-                    self.best_run = self._attempt
-                self._attempt = None
-                self.best = max(self.best, self.score)
                 break
+
+    def _record_step(self, dx, dy):
+        self._step(dx, dy)
+        # One ASCII digit per fixed tick, including stationary frames.
+        self._attempt.controls.append(ord("4") + dx + 3 * dy)
+        self._attempt.record(self.ticks, self.position, self.heading)
+        if self.phase != Phase.PLAYING:
+            if self.phase == Phase.WON and self.score > self.best:
+                self.best_run = self._attempt
+            self._attempt = None
+            self.best = max(self.best, self.score)
 
     def _step(self, dx, dy):
         start, old_moons = self.position, self.moons
@@ -167,20 +192,45 @@ class Game:
             )
         self.moons = moon_positions(self.ticks)
         self.shield = max(0, self.shield - 1)
-        if not self.shield and any(
-            touches(start, self.position, old, new, SHIP_RADIUS + MOON_RADIUS)
-            for old, new in zip(old_moons, self.moons)
+        if not self.shield and (
+            touches(start, self.position, old_moons[0], self.moons[0], SHIP_RADIUS + MOON_RADIUS)
+            or touches(start, self.position, old_moons[1], self.moons[1], SHIP_RADIUS + MOON_RADIUS)
         ):
             self.hull -= 1
             if not self.hull:
                 self.phase = Phase.CRASHED
                 return
             self.shield = SHIELD_TICKS
-        star = ROUTE[self.collected]
+        star = self.route[self.collected]
         if touches(start, self.position, star, star, SHIP_RADIUS + STAR_RADIUS):
             self.collected += 1
-            if self.collected == len(ROUTE):
+            if self.collected == len(self.route):
                 self.phase = Phase.WON
                 return
         if self.ticks >= ROUND_TICKS:
             self.phase = Phase.TIMEOUT
+
+    def export_win(self):
+        if not self.best_run:
+            raise ValueError("Finish a course first.")
+        return f"MM1:{self.course}:" + self.best_run.controls.decode("ascii") + "\n"
+
+
+def replay_flight(text):
+    """Simulate the key sequence. The file cannot supply a score or a pose."""
+    parts = text.rstrip("\r\n").split(":")
+    if len(parts) != 3 or parts[0] != "MM1" or parts[1] not in COURSES:
+        raise ValueError("Choose a MoonMoon flight.")
+    controls = parts[2]
+    if not 0 < len(controls) <= ROUND_TICKS:
+        raise ValueError("Invalid flight length.")
+    game = Game(parts[1])
+    game.press("space")
+    for code in controls:
+        if not "0" <= code <= "8" or game.phase != Phase.PLAYING:
+            raise ValueError("Invalid control sequence.")
+        y, x = divmod(ord(code) - ord("0"), 3)
+        game._record_step(x - 1, y - 1)
+    if game.phase != Phase.WON:
+        raise ValueError("This flight did not complete the course.")
+    return game

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{scripts}}; style-src {{styles}}; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MoonMoon · Orbital time trials</title>
+  <style>{{css}}</style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>
+        <svg viewBox="0 0 72 45" aria-hidden="true">
+          <path fill="#92f6dd" d="M20 42A20 20 0 1 1 35 8a18 18 0 1 0 0 27A20 20 0 0 1 20 42"/>
+          <circle cx="40" cy="22" r="14" fill="#fd9979"/>
+          <path stroke="#ffdbad" fill="none" stroke-width="3" d="M26 19C-23 54 84 16 64 12Q60 11 52 14"/>
+        </svg>
+        MoonMoon
+      </h1>
+      <div class="badge">Orbital time trials</div>
+    </header>
+    <div class="layout">
+      <div id="machine">
+        <div id="hud" aria-label="Current flight" role="group">
+          <div><span>Stars</span><strong id="stars">0 / 8</strong></div>
+          <div><span>Time</span><strong id="time">30.0</strong></div>
+          <div><span>Hull</span><strong id="hull">3 / 3</strong></div>
+          <div><span>Score</span><strong id="score">0000</strong></div>
+        </div>
+        <div class="field">
+          <canvas width="1000" height="864" role="img" aria-label="Ship, gold target and moving red moons. Steer with the arrows, WASD or drag on the field." id="sky"></canvas>
+          <div class="veil" id="veil" hidden>
+            <strong id="headline"></strong>
+            <span id="details"></span>
+          </div>
+        </div>
+        <div class="strip">
+          <button id="start">Launch</button>
+          <button id="retry">Restart</button>
+          <button id="toggle" aria-pressed="false">Ghost off</button>
+        </div>
+        <div class="guidance">
+          <p>Steer with <b>WASD</b>, <b>arrows</b> or drag anywhere in the field.</p>
+          <span id="delta">Ready to fly</span>
+        </div>
+        <p id="status" role="status" class="sr"></p>
+      </div>
+      <aside aria-label="Flight deck">
+        <div class="course">
+          <label for="course" class="cap">Course</label>
+          <select id="course"></select>
+          <p>Fly the mint ship to each gold star. Dodge both red moons. A hit costs one hull point and grants a two-second shield.</p>
+        </div>
+        <div class="timing">
+          <div class="best"><span>Your best</span><strong id="best">—</strong></div>
+          <label for="target" class="cap">Race against</label>
+          <select id="target">
+            <option value="pilot">Example pilot</option>
+            <option value="own" disabled>Your best</option>
+            <option value="rival" disabled>Imported flight</option>
+          </select>
+          <div class="readout">
+            <span id="mark"></span>
+            <button class="line" id="watch">Watch flight</button>
+          </div>
+          <div class="buttons">
+            <button id="import">Open flight</button>
+            <input id="flight" type="file" accept=".flight,text/plain" aria-label="Choose a saved flight" hidden>
+            <button id="save" disabled>Save best</button>
+          </div>
+          <p id="notice" role="status">The ghost can’t hit your ship. Save a win to race it later on this device or another.</p>
+        </div>
+        <details id="instructions">
+          <summary>Scoring and shortcuts</summary>
+          <p>Each star earns 100. Finish for 50 per hull point and 10 per whole second left. A higher score wins, ties keep the earlier run.</p>
+          <p>Space to launch or pause, R to restart, G to show the ghost. Your split compares pickup times with the selected flight.</p>
+          <p>Play stays in this tab. A saved flight contains the course and steering sequence only. Closing clears your scores.</p>
+        </details>
+      </aside>
+    </div>
+  </main>
+  <script>{{code}}</script>
+</body>
+</html>

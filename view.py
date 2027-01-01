@@ -4,7 +4,7 @@ from math import hypot
 from random import Random
 
 from game import (BOTTOM, CENTER, HZ, LEFT, MOON_RADIUS, ORBITS, Phase, RIGHT,
-                  ROUND_TICKS, ROUTE, SHIELD_TICKS, SIZE, STAR_RADIUS, TOP)
+                  ROUND_TICKS, SHIELD_TICKS, SIZE, STAR_RADIUS, TOP)
 
 SPACE = "#080f20"
 PANEL = "#111e37"
@@ -146,12 +146,14 @@ class Scene:
             self.last_ghost = pose
 
         status = "G   Ghost on" if game.ghost_enabled else "G   Ghost off"
-        if not game.best_run and game.ghost_enabled:
+        if not (game.rival or game.best_run) and game.ghost_enabled:
             status += " · Win first"
-        elif game.best_run and not game.ghost_enabled:
+        elif (game.rival or game.best_run) and not game.ghost_enabled:
             status += " · Ready"
         elif game.ghost_enabled and game.phase in (Phase.PLAYING, Phase.PAUSED) and pose is None:
             status += " · Finished"
+        elif game.rival:
+            status += " · Rival"
         if status != self.last_status:
             self.canvas.itemconfigure(self.ghost_label, text=status)
             self.last_status = status
@@ -161,7 +163,7 @@ class Scene:
         self._draw_ghost(game)
         for i, moon in enumerate(game.moons):
             self._move(f"moon{i}", moon)
-        self._move("star", ROUTE[min(game.collected, len(ROUTE) - 1)])
+        self._move("star", game.route[min(game.collected, len(game.route) - 1)])
         if game.shield != self.last_shield:
             c.itemconfigure("shield", state="normal" if game.shield else "hidden",
                             extent=359.9 * game.shield / SHIELD_TICKS)
@@ -174,7 +176,7 @@ class Scene:
             self.last_pose = pose
 
         tenths = ((ROUND_TICKS - game.ticks) * 10 + HZ - 1) // HZ
-        hud = (f"{game.collected} / {len(ROUTE)}", f"{game.score:04}",
+        hud = (f"{game.collected} / {len(game.route)}", f"{game.score:04}",
                f"{tenths // 10}.{tenths % 10}", str(game.hull))
         if hud != self.last_hud:
             for i, value in enumerate(hud):
@@ -192,8 +194,8 @@ class Scene:
             self.canvas.itemconfigure("panel", state="hidden")
             return
         if phase == Phase.READY:
-            title = "Twin Orbits"
-            detail = f"Catch {len(ROUTE)} gold stars in {ROUND_TICKS // HZ} seconds."
+            title = game.name
+            detail = f"Catch {len(game.route)} gold stars in {ROUND_TICKS // HZ} seconds."
             hint = "Dodge the red moons. Three hits end the flight."
             action = "Launch"
         elif phase == Phase.PAUSED:
@@ -203,8 +205,8 @@ class Scene:
             title = {Phase.WON: "Orbit complete", Phase.CRASHED: "Hull lost",
                      Phase.TIMEOUT: "Time's up"}[phase]
             detail = f"Score   {game.score}      /      Best   {game.best}"
-            hint = ("Time and hull bonuses included." if phase == Phase.WON else
-                    f"You caught {game.collected} of {len(ROUTE)} stars.")
+            hint = ("E saves your best flight." if phase == Phase.WON else
+                    f"You caught {game.collected} of {len(game.route)} stars.")
             action = "Fly again"
         for item, text in ((self.title, title), (self.detail, detail),
                            (self.hint, hint), (self.action, f"SPACE     {action}")):
